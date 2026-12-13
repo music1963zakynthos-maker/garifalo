@@ -37,6 +37,7 @@ var isUserBusy = false;
 var activeCallPartnerUid = null;
 window.pendingIncomingCall = null;
 window.callWasRejected = false;
+var radioMutedByTV = false;
 
 if (!localStorage.getItem('chat_device_unique_id')) { 
   var fixedId = 'device_' + Math.random().toString(36).substr(2, 9) + '_' + Date.now(); 
@@ -127,6 +128,7 @@ function toggleBgControls() {
   document.getElementById('bannedPanel').classList.remove('show'); 
   document.getElementById('emojiPanel').classList.remove('show');
   document.getElementById('videoPermPanel').classList.remove('show');
+  document.getElementById('privatePermPanel').classList.remove('show');
 }
 function updateBackground() { 
   var posX = document.getElementById('bgPositionX').value; var brightness = document.getElementById('bgBrightness').value; 
@@ -191,7 +193,7 @@ function renderBannedUsersPanel() {
 }
 function toggleBannedPanel() { 
   var panel = document.getElementById('bannedPanel'); panel.classList.toggle('show'); 
-  document.getElementById('bgControlsPanel').classList.remove('show'); document.getElementById('emojiPanel').classList.remove('show'); document.getElementById('videoPermPanel').classList.remove('show');
+  document.getElementById('bgControlsPanel').classList.remove('show'); document.getElementById('emojiPanel').classList.remove('show'); document.getElementById('videoPermPanel').classList.remove('show'); document.getElementById('privatePermPanel').classList.remove('show');
   if (panel.classList.contains('show')) { loadBannedUsers().then(() => renderBannedUsersPanel()); } 
 }
 
@@ -201,6 +203,7 @@ function toggleVideoPermPanel() {
   document.getElementById('bgControlsPanel').classList.remove('show');
   document.getElementById('bannedPanel').classList.remove('show');
   document.getElementById('emojiPanel').classList.remove('show');
+  document.getElementById('privatePermPanel').classList.remove('show');
   if (panel.classList.contains('show')) { loadVideoPermissions(); }
 }
 
@@ -232,6 +235,49 @@ async function loadVideoPermissions() {
 async function updateVideoPermission(uid, isChecked) {
   try {
     await db.ref('registered_users/' + uid).update({ can_video_call: isChecked });
+  } catch (err) {
+    alert("❌ ΣΦΑΛΜΑ: " + err.message);
+  }
+}
+
+function togglePrivatePermPanel() {
+  var panel = document.getElementById('privatePermPanel');
+  panel.classList.toggle('show');
+  document.getElementById('bgControlsPanel').classList.remove('show');
+  document.getElementById('bannedPanel').classList.remove('show');
+  document.getElementById('videoPermPanel').classList.remove('show');
+  document.getElementById('emojiPanel').classList.remove('show');
+  if (panel.classList.contains('show')) { loadPrivatePermissions(); }
+}
+
+async function loadPrivatePermissions() {
+  var list = document.getElementById('privatePermUsersList');
+  list.innerHTML = '<div class="no-perm-users">Φόρτωση...</div>';
+  try {
+    var snap = await db.ref('registered_users').orderByChild('username').once('value');
+    list.innerHTML = '';
+    if (snap.exists()) {
+      snap.forEach(child => {
+        var user = child.val();
+        var uid = child.key;
+        var div = document.createElement('div');
+        div.className = 'perm-user-item';
+        var isChecked = (user.can_private_chat === true || user.can_private_chat === 'true' || user.can_private_chat === 'True');
+        div.innerHTML = `<div class="perm-user-info"><div class="perm-user-name">${escapeHtml(user.username)}</div></div>` +
+          `<label class="toggle-switch"><input type="checkbox" ${isChecked ? 'checked' : ''} onchange="updatePrivatePermission('${escapeHtml(uid)}', this.checked)"><span class="slider"></span></label>`;
+        list.appendChild(div);
+      });
+    } else {
+      list.innerHTML = '<div class="no-perm-users">Δεν βρέθηκαν χρήστες</div>';
+    }
+  } catch(e) {
+    list.innerHTML = '<div class="no-perm-users">Σφάλμα φόρτωσης</div>';
+  }
+}
+
+async function updatePrivatePermission(uid, isChecked) {
+  try {
+    await db.ref('registered_users/' + uid).update({ can_private_chat: isChecked });
   } catch (err) {
     alert("❌ ΣΦΑΛΜΑ: " + err.message);
   }
@@ -277,7 +323,14 @@ window.addEventListener('load', async function() {
   loadBgSettings(); loadSoundSettings(); 
   var savedUser = localStorage.getItem('chat_username'); var savedPass = localStorage.getItem('chat_password');
   if (savedUser && savedPass) { document.getElementById('userIn').value = savedUser; document.getElementById('passIn').value = savedPass; setTimeout(() => goChat(true), 300); } 
+  else {
+    setTimeout(() => { document.getElementById('welcomeOverlay').classList.add('show'); }, 600);
+  }
 });
+
+function closeWelcomePopup() {
+  document.getElementById('welcomeOverlay').classList.remove('show');
+}
 
 function escapeHtml(text) { var div = document.createElement('div'); div.textContent = text; return div.innerHTML.replace(/'/g, '&#39;').replace(/"/g, '&quot;'); }
 function linkify(text) { 
@@ -287,11 +340,21 @@ function linkify(text) {
     return '<a href="' + fullUrl + '" target="_blank" style="color: #60a5fa; text-decoration: underline; word-break: break-all;">' + url + '</a>'; 
   }); 
 }
-function getAvatarHtml(username, uid) { 
-  var avatarUrl = userAvatars[uid] || localStorage.getItem('user_avatar_' + uid); 
+
+// ΕΝΗΜΕΡΩΜΕΝΗ: Δέχεται τώρα και msgAvatarUrl από το ίδιο το μήνυμα
+function getAvatarHtml(username, uid, msgAvatarUrl) { 
+  // Προτεραιότητα: Φωτογραφία από το μήνυμα > Φωτογραφία από online λίστα > Φωτογραφία από localStorage
+  var avatarUrl = msgAvatarUrl || userAvatars[uid] || localStorage.getItem('user_avatar_' + uid); 
   var isAdminUser = username.toLowerCase() === 'sakis';
   var avatarClass = isAdminUser ? 'msg-avatar admin-avatar' : 'msg-avatar';
-  if (avatarUrl) { return `<div class="${avatarClass}"><img src="${avatarUrl}" alt="${escapeHtml(username)}"></div>`; } 
+  
+  if (avatarUrl) { 
+    // Αποθήκευση στο localStorage για μελλοντική χρήση αν δεν υπάρχει ήδη
+    if (!localStorage.getItem('user_avatar_' + uid)) {
+        localStorage.setItem('user_avatar_' + uid, avatarUrl);
+    }
+    return `<div class="${avatarClass}"><img src="${avatarUrl}" alt="${escapeHtml(username)}"></div>`; 
+  } 
   return `<div class="${avatarClass}">${username.charAt(0).toUpperCase()}</div>`; 
 }
 
@@ -333,7 +396,10 @@ function addMessageToUI(msg, isPrivate) {
   var isOwn = (senderUid === currentUid);
   div.className = 'msg' + (isOwn ? ' own' : '') + (isPrivate ? ' private' : '');
   if (msgId) { div.setAttribute('data-msg-id', msgId); }
-  var avatarHtml = getAvatarHtml(senderName, senderUid);
+  
+  // ΕΝΗΜΕΡΩΜΕΝΗ ΚΛΗΣΗ: Περνάμε και το msg.avatar (τη φωτογραφία από το ίδιο το μήνυμα)
+  var avatarHtml = getAvatarHtml(senderName, senderUid, msg.avatar);
+  
   var time = new Date(msg.timestamp || Date.now()).toLocaleTimeString('el', { hour: '2-digit', minute: '2-digit' });
   var deleteButtonHtml = '';
   if (img && isAdmin && deletehash && msgId) {
@@ -364,14 +430,25 @@ async function deleteImage(firebasePath, deletehash, buttonElement) {
   } catch(e) { alert('Σφάλμα: ' + e.message); buttonElement.disabled = false; buttonElement.textContent = '🗑️ Διαγραφή'; }
 }
 
+// ΕΝΗΜΕΡΩΜΕΝΗ: Στέλνει τώρα και το avatar μαζί με το μήνυμα
 async function sendMsg() { 
-  var input = document.getElementById('msgInput'); var text = input.value.trim(); if (!text) return; 
+  var input = document.getElementById('msgInput'); 
+  var text = input.value.trim(); 
+  if (!text) return; 
+  
+  var myAvatar = userAvatars[currentUid] || localStorage.getItem('user_avatar_' + currentUid) || null;
+  
   try { 
     if (currentPrivateChat) { 
       var chatId = [currentUid, currentPrivateChat].sort().join('_'); 
-      db.ref('private_messages/' + chatId).push({ senderUid: currentUid, senderName: currentUser, receiverUid: currentPrivateChat, receiverName: currentPrivateChatName, message: text, timestamp: Date.now() }); 
+      db.ref('private_messages/' + chatId).push({ 
+        senderUid: currentUid, senderName: currentUser, receiverUid: currentPrivateChat, receiverName: currentPrivateChatName, 
+        message: text, timestamp: Date.now(), avatar: myAvatar 
+      }); 
     } else { 
-      db.ref('messages').push({ userId: currentUid, userName: currentUser, text: text, timestamp: Date.now() }); 
+      db.ref('messages').push({ 
+        userId: currentUid, userName: currentUser, text: text, timestamp: Date.now(), avatar: myAvatar 
+      }); 
     } 
     input.value = ''; 
   } catch(e) { alert('Σφάλμα: ' + e.message); } 
@@ -382,6 +459,7 @@ function toggleEmoji() {
   document.getElementById('bannedPanel').classList.remove('show'); 
   document.getElementById('bgControlsPanel').classList.remove('show'); 
   document.getElementById('videoPermPanel').classList.remove('show');
+  document.getElementById('privatePermPanel').classList.remove('show');
 }
 
 function showToast(senderName, senderUid) {
@@ -432,15 +510,36 @@ function updateUserList() {
 function triggerAvatarUpload(uid) { if (isAvatarUploading) { alert('⏳ Περιμένετε!'); return; } if (uid === currentUid) document.getElementById('avatarInput').click(); }
 function triggerImageUpload() { document.getElementById('imageUploadInput').click(); }
 
+async function hasPrivateChatPermission(otherUsername) {
+  if (isAdmin) return true;
+  if (otherUsername && String(otherUsername).toLowerCase() === "sakis") return true;
+  try {
+    var k = await db.ref("registered_users/" + currentUid).once("value");
+    if (!k.exists()) return false;
+    var l = k.val().can_private_chat;
+    return l === true || l === "true" || l === "True";
+  } catch (m) {
+    return false;
+  }
+}
+
 async function startPrivateChat(uid, username) { 
   if (uid === currentUid) return; 
   if (!onlineUsers[uid]) { alert('Ο χρήστης δεν είναι online!'); return; } 
+  
+  var hasPerm = await hasPrivateChatPermission(username);
+  if (!hasPerm) {
+    alert("⛔ Δεν έχεις δικαίωμα ιδιωτικού μηνύματος σε άλλους χρήστες!\nΜπορείς να μιλήσεις μόνο στον Διαχειριστή ή ζήτησε έγκριση.");
+    return;
+  }
+
   currentPrivateChat = uid; 
   currentPrivateChatName = username;
   
   if (unreadPrivateMessages[uid]) {
     delete unreadPrivateMessages[uid];
     updateUserList();
+    updateUnreadBadge();
   }
   
   document.getElementById('chatMain').classList.add('private-mode'); 
@@ -455,19 +554,28 @@ function closePrivateChat() {
   document.getElementById('msgInput').placeholder = 'Γράψε ένα μήνυμα...'; loadMessages(); 
 }
 
+// ΕΝΗΜΕΡΩΜΕΝΗ: Στέλνει τώρα και το avatar μαζί με την εικόνα
 async function handleImageUpload(event) {
   var file = event.target.files[0]; if (!file) return;
   if (!['image/jpeg', 'image/png', 'image/gif'].includes(file.type)) { alert('Μόνο JPG, PNG, GIF!'); event.target.value = ''; return; }
   if (file.size > 20 * 1024 * 1024) { alert('Max 20MB!'); event.target.value = ''; return; }
   var imageBtn = document.getElementById('imageBtn'); var originalHTML = imageBtn.innerHTML;
   imageBtn.innerHTML = '<div class="spinner"></div>'; imageBtn.classList.add('loading');
+  
+  var myAvatar = userAvatars[currentUid] || localStorage.getItem('user_avatar_' + currentUid) || null;
+  
   try {
     var uploadResult = await uploadToImgur(file); var imageUrl = uploadResult.link; var deletehash = uploadResult.deletehash; var timestamp = Date.now();
     if (currentPrivateChat) {
       var chatId = [currentUid, currentPrivateChat].sort().join('_');
-      db.ref('private_messages/' + chatId).push({ senderUid: currentUid, senderName: currentUser, receiverUid: currentPrivateChat, receiverName: currentPrivateChatName, message: '[📸 Εικόνα]', image: imageUrl, imageDeletehash: deletehash, timestamp: timestamp });
+      db.ref('private_messages/' + chatId).push({ 
+        senderUid: currentUid, senderName: currentUser, receiverUid: currentPrivateChat, receiverName: currentPrivateChatName, 
+        message: '[📸 Εικόνα]', image: imageUrl, imageDeletehash: deletehash, timestamp: timestamp, avatar: myAvatar 
+      });
     } else {
-      db.ref('messages').push({ userId: currentUid, userName: currentUser, text: '[📸 Εικόνα]', image: imageUrl, imageDeletehash: deletehash, timestamp: timestamp });
+      db.ref('messages').push({ 
+        userId: currentUid, userName: currentUser, text: '[📸 Εικόνα]', image: imageUrl, imageDeletehash: deletehash, timestamp: timestamp, avatar: myAvatar 
+      });
     }
   } catch(e) { alert('Σφάλμα: ' + e.message); } 
   finally { imageBtn.innerHTML = originalHTML; imageBtn.classList.remove('loading'); event.target.value = ''; }
@@ -509,7 +617,7 @@ function subscribeToMessages() {
           if (msgText === '[📞 CALL_REJECTED]' && isFromTarget) {
             window.callWasRejected = true;
             if (currentCall) { try { currentCall.close(); } catch(e){} }
-            document.getElementById('videoCallStatus').textContent = '❌ Η κήση απορρίφθηκε';
+            document.getElementById('videoCallStatus').textContent = '❌ Η κλήση απορρίφθηκε';
             setTimeout(function() { endVideoCall(); }, 1800);
           }
           if (msgText === '[📞 CALL_CANCELLED]' && isFromPendingCaller) {
@@ -539,6 +647,7 @@ function subscribeToMessages() {
         showToast(msg.senderName, msg.senderUid);
         playNotificationSound();
         updateUserList();
+        updateUnreadBadge();
       }
       
       if (currentPrivateChat && (isForMe || isFromMe)) { 
@@ -553,16 +662,24 @@ function subscribeToMessages() {
   });
 }
 
-function setupPresenceInitial() { 
-  db.ref('users').on('value', (snap) => { 
-    onlineUsers = {}; snap.forEach(child => { 
-      var user = child.val(); 
-      if (user.uid && user.username) { 
-        onlineUsers[user.uid] = { username: user.username, avatar: user.avatar || null }; 
-        if (user.avatar) { userAvatars[user.uid] = user.avatar; localStorage.setItem('user_avatar_' + user.uid, user.avatar); } 
-      } 
-    }); updateUserList(); 
-  }); 
+function setupPresenceInitial() {
+  db.ref("users").on("value", (h) => {
+    onlineUsers = {};
+    h.forEach((j) => {
+      var l = j.val();
+      if (l.uid && l.username) {
+        onlineUsers[l.uid] = {
+          username: l.username,
+          avatar: l.avatar || null,
+        };
+        if (l.avatar) {
+          userAvatars[l.uid] = l.avatar;
+          localStorage.setItem("user_avatar_" + l.uid, l.avatar);
+        }
+      }
+    });
+    updateUserList();
+  });
 }
 
 async function registerUser() {
@@ -577,7 +694,7 @@ async function registerUser() {
   var usersSnap = await db.ref('registered_users').orderByChild('username').equalTo(lowerUsername).once('value');
   if (usersSnap.exists()) { showLoginError('❌ Αυτό το όνομα είναι ήδη κατοχυρωμένο!'); return; }
   var newUid = 'uid_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5);
-  await db.ref('registered_users/' + newUid).set({ username: username, password: password, avatar: null, created_at: Date.now(), can_video_call: true });
+  await db.ref('registered_users/' + newUid).set({ username: username, password: password, avatar: null, created_at: Date.now(), can_video_call: true, can_private_chat: false });
   localStorage.setItem('chat_uid', newUid);
   localStorage.setItem('chat_username', username); 
   localStorage.setItem('chat_password', password);
@@ -776,9 +893,11 @@ async function enterChat(username, uid) {
     isAdmin = true; document.getElementById('adminClearBtn').classList.add('show'); 
     document.getElementById('bannedBtn').classList.add('show'); document.getElementById('clearBtn').classList.add('show');
     document.getElementById('videoPermBtn').classList.add('show');
+    document.getElementById('privatePermBtn').classList.add('show');
   } else { 
     isAdmin = false; document.getElementById('clearBtn').classList.remove('show'); document.getElementById('bannedBtn').classList.remove('show');
     document.getElementById('videoPermBtn').classList.remove('show');
+    document.getElementById('privatePermBtn').classList.remove('show');
   } 
   
   var regSnap = await db.ref('registered_users/' + currentUid).once('value');
@@ -807,7 +926,92 @@ async function enterChat(username, uid) {
   
   document.getElementById('loginDiv').style.display = 'none'; document.getElementById('chatApp').style.display = 'flex'; 
   document.getElementById('msgInput').focus(); 
-  await loadMessages(); subscribeToMessages(); subscribeToBans(); setupPresenceInitial();
+  await loadMessages(); 
+  subscribeToMessages(); 
+  subscribeToBans(); 
+  setupPresenceInitial();
+  await loadUnreadCountsFromDB();
+}
+
+async function loadUnreadCountsFromDB() {
+  try {
+    var h = await db.ref("private_messages").once("value");
+    if (h.exists()) {
+      h.forEach((j) => {
+        var m = j.key;
+        if (!m.includes(currentUid)) return;
+        j.forEach((o) => {
+          var p = o.val();
+          if (p.receiverUid === currentUid && !p.is_read) {
+            var q = p.senderUid;
+            if (!unreadPrivateMessages[q]) unreadPrivateMessages[q] = 0;
+            unreadPrivateMessages[q]++;
+          }
+        });
+      });
+    }
+    updateUserList();
+    updateUnreadBadge();
+  } catch (j) {
+    console.error("Error loading unread counts:", j);
+  }
+}
+
+async function updateUnreadBadge() {
+  var j = 0;
+  Object.keys(unreadPrivateMessages).forEach((m) => {
+    j += unreadPrivateMessages[m] || 0;
+  });
+  var k = document.getElementById("unreadBadge");
+  if (k) {
+    if (j > 0) {
+      k.textContent = j;
+      k.style.display = "block";
+    } else {
+      k.style.display = "none";
+    }
+  }
+}
+
+async function loadUnreadInbox() {
+  var h = document.getElementById("msgContainer");
+  var i = h.querySelector(".unread-separator");
+  if (i) {
+    i.remove();
+    var j = h.querySelectorAll(".unread-msg");
+    j.forEach(function (n) { n.remove(); });
+    return;
+  }
+  try {
+    var k = await db.ref("private_messages").once("value");
+    if (!k.exists()) return;
+    var l = document.createElement("div");
+    l.className = "unread-separator";
+    l.innerHTML = "📥 Αδιάβαστα μηνύματα:";
+    h.appendChild(l);
+    var m = {};
+    k.forEach((n) => {
+      var p = n.key;
+      if (!p.includes(currentUid)) return;
+      n.forEach((r) => {
+        var s = r.val();
+        if (s.receiverUid === currentUid && !s.is_read) {
+          s._id = r.key;
+          addMessageToUI(s, true);
+          var v = h.querySelector('.msg[data-msg-id="' + s._id + '"]');
+          if (v) v.classList.add("unread-msg");
+          m["private_messages/" + p + "/" + r.key + "/is_read"] = true;
+        }
+      });
+    });
+    if (Object.keys(m).length > 0) await db.ref().update(m);
+    unreadPrivateMessages = {};
+    updateUnreadBadge();
+    updateUserList();
+    h.scrollTop = h.scrollHeight;
+  } catch (n) {
+    console.error("Load unread inbox error:", n);
+  }
 }
 
 async function adminClearAll() { 
@@ -864,7 +1068,7 @@ document.getElementById('msgInput').addEventListener('keypress', e => { if (e.ke
 
 window.addEventListener('message', function(event) {
   if (event.data && event.data.type === 'RADIO_TITLE_UPDATE') {
-    var titleText = event.data.title || 'Radio Synnefa Live';
+    var titleText = event.data.title || 'Radio Garifalo Live';
     var titleEl = document.getElementById('radioNowPlayingText');
     if (titleEl) {
       var textarea = document.createElement('textarea'); textarea.innerHTML = titleText; var decodedText = textarea.value;
@@ -872,6 +1076,154 @@ window.addEventListener('message', function(event) {
     }
   }
 });
+
+// --- TV Functions ---
+let isTVOpen = false;
+let isTVLoaded = false;
+function toggleTV() { if (isTVOpen) closeTV(); else openTV(); }
+function openTV() {
+  const tvPopup = document.getElementById('tvPopup');
+  tvPopup.classList.add('show');
+  isTVOpen = true;
+  document.getElementById('tvBtn').classList.add('playing');
+  if (!isTVLoaded) {
+    document.getElementById('tvIframe').src = 'sakis tv/tv.html';
+    isTVLoaded = true;
+  }
+  var playerIframe = document.getElementById('playerIframe');
+  if (playerIframe && playerIframe.contentWindow && playerIframe.src && playerIframe.src !== "" && playerIframe.src !== "about:blank") {
+    playerIframe.contentWindow.postMessage({ type: 'SET_RADIO_VOLUME', volume: 0 }, '*');
+    radioMutedByTV = true;
+  }
+}
+function closeTV() {
+  const tvPopup = document.getElementById('tvPopup');
+  tvPopup.classList.remove('show');
+  isTVOpen = false;
+  document.getElementById('tvBtn').classList.remove('playing');
+  if (isTVLoaded) {
+    document.getElementById('tvIframe').src = "";
+    isTVLoaded = false;
+  }
+  if (!isUserBusy && radioMutedByTV) {
+    var playerIframe = document.getElementById('playerIframe');
+    if (playerIframe && playerIframe.contentWindow && playerIframe.src && playerIframe.src !== "" && playerIframe.src !== "about:blank") {
+      playerIframe.contentWindow.postMessage({ type: 'SET_RADIO_VOLUME', volume: 1.0 }, '*');
+    }
+    radioMutedByTV = false;
+  }
+}
+
+const tvPopupEl = document.getElementById("tvPopup");
+const tvHeader = document.getElementById("tvPopupHeader");
+let isDragging = false;
+let startX, startY, initialLeft, initialTop;
+
+tvHeader.addEventListener("mousedown", (e) => {
+  if (e.target.classList.contains("tv-popup-close")) return;
+  isDragging = true;
+  startX = e.clientX;
+  startY = e.clientY;
+  initialLeft = tvPopupEl.offsetLeft;
+  initialTop = tvPopupEl.offsetTop;
+  tvHeader.style.cursor = "grabbing";
+  e.preventDefault();
+});
+
+document.addEventListener("mousemove", (e) => {
+  if (!isDragging) return;
+  const chatApp = document.getElementById("chatApp");
+  let left = initialLeft + (e.clientX - startX);
+  let top = initialTop + (e.clientY - startY);
+  const maxX = chatApp.clientWidth - tvPopupEl.offsetWidth;
+  const maxY = chatApp.clientHeight - tvPopupEl.offsetHeight;
+  left = Math.max(0, Math.min(left, maxX));
+  top = Math.max(0, Math.min(top, maxY));
+  tvPopupEl.style.left = left + "px";
+  tvPopupEl.style.top = top + "px";
+  tvPopupEl.style.right = "auto";
+});
+
+document.addEventListener("mouseup", () => {
+  isDragging = false;
+  tvHeader.style.cursor = "move";
+});
+
+tvHeader.addEventListener("touchstart", (e) => {
+  if (e.target.classList.contains("tv-popup-close")) return;
+  isDragging = true;
+  const touch = e.touches[0];
+  startX = touch.clientX;
+  startY = touch.clientY;
+  initialLeft = tvPopupEl.offsetLeft;
+  initialTop = tvPopupEl.offsetTop;
+}, { passive: true });
+
+document.addEventListener("touchmove", (e) => {
+  if (!isDragging) return;
+  const touch = e.touches[0];
+  const chatApp = document.getElementById("chatApp");
+  let left = initialLeft + (touch.clientX - startX);
+  let top = initialTop + (touch.clientY - startY);
+  const maxX = chatApp.clientWidth - tvPopupEl.offsetWidth;
+  const maxY = chatApp.clientHeight - tvPopupEl.offsetHeight;
+  left = Math.max(0, Math.min(left, maxX));
+  top = Math.max(0, Math.min(top, maxY));
+  tvPopupEl.style.left = left + "px";
+  tvPopupEl.style.top = top + "px";
+  tvPopupEl.style.right = "auto";
+}, { passive: true });
+
+document.addEventListener("touchend", () => { isDragging = false; });
+
+const resizeHandle = document.getElementById("tvResizeHandle");
+let isResizing = false;
+let startW, startH, startMouseX, startMouseY;
+
+resizeHandle.addEventListener("mousedown", (e) => {
+  isResizing = true;
+  startW = tvPopupEl.offsetWidth;
+  startH = tvPopupEl.offsetHeight;
+  startMouseX = e.clientX;
+  startMouseY = e.clientY;
+  tvPopupEl.style.pointerEvents = "none";
+  resizeHandle.style.pointerEvents = "auto";
+  e.preventDefault();
+});
+
+document.addEventListener("mousemove", (e) => {
+  if (!isResizing) return;
+  let w = startW + (e.clientX - startMouseX);
+  let h = startH + (e.clientY - startMouseY);
+  tvPopupEl.style.width = Math.max(250, w) + "px";
+  tvPopupEl.style.height = Math.max(180, h) + "px";
+});
+
+document.addEventListener("mouseup", () => {
+  isResizing = false;
+  tvPopupEl.style.pointerEvents = "";
+  resizeHandle.style.pointerEvents = "";
+});
+
+resizeHandle.addEventListener("touchstart", (e) => {
+  isResizing = true;
+  const touch = e.touches[0];
+  startW = tvPopupEl.offsetWidth;
+  startH = tvPopupEl.offsetHeight;
+  startMouseX = touch.clientX;
+  startMouseY = touch.clientY;
+}, { passive: true });
+
+document.addEventListener("touchmove", (e) => {
+  if (!isResizing) return;
+  const touch = e.touches[0];
+  let w = startW + (touch.clientX - startMouseX);
+  let h = startH + (touch.clientY - startMouseY);
+  tvPopupEl.style.width = Math.max(250, w) + "px";
+  tvPopupEl.style.height = Math.max(180, h) + "px";
+}, { passive: true });
+
+document.addEventListener("touchend", () => { isResizing = false; });
 
 // --- Video Call Functions ---
 async function startVideoCall() {
@@ -961,12 +1313,26 @@ async function endVideoCall() {
 
 function lowerRadioForCall() {
   var iframe = document.getElementById('playerIframe');
-  if (iframe && iframe.contentWindow) { iframe.contentWindow.postMessage({ type: 'SET_RADIO_VOLUME', volume: 0 }, '*'); }
+  if (iframe && iframe.contentWindow && iframe.src && iframe.src !== "" && iframe.src !== "about:blank") {
+    iframe.contentWindow.postMessage({ type: 'SET_RADIO_VOLUME', volume: 0 }, '*');
+  }
+  var tvIframe = document.getElementById('tvIframe');
+  if (tvIframe && tvIframe.contentWindow && tvIframe.src && tvIframe.src !== "" && tvIframe.src !== "about:blank") {
+    tvIframe.contentWindow.postMessage({ type: 'SET_TV_VOLUME', volume: 0 }, '*');
+  }
 }
 
 function restoreRadioAfterCall() {
-  var iframe = document.getElementById('playerIframe');
-  if (iframe && iframe.contentWindow) { iframe.contentWindow.postMessage({ type: 'SET_RADIO_VOLUME', volume: 1.0 }, '*'); }
+  var tvIframe = document.getElementById('tvIframe');
+  if (tvIframe && tvIframe.contentWindow && tvIframe.src && tvIframe.src !== "" && tvIframe.src !== "about:blank") {
+    tvIframe.contentWindow.postMessage({ type: 'SET_TV_VOLUME', volume: 1 }, '*');
+  }
+  if (!radioMutedByTV) {
+    var iframe = document.getElementById('playerIframe');
+    if (iframe && iframe.contentWindow && iframe.src && iframe.src !== "" && iframe.src !== "about:blank") {
+      iframe.contentWindow.postMessage({ type: 'SET_RADIO_VOLUME', volume: 1.0 }, '*');
+    }
+  }
 }
 
 // --- Audio Recording ---
@@ -1028,24 +1394,34 @@ function cancelRecording() {
   currentAudioBlob = null;
 }
 
+// ΕΝΗΜΕΡΩΜΕΝΗ: Στέλνει τώρα και το avatar μαζί με το ηχητικό μήνυμα
 async function sendAudioMessage() {
   if (!currentAudioBlob) return;
   const sendBtn = document.querySelector('.preview-btn.send');
   const originalText = sendBtn.textContent;
   sendBtn.textContent = '⏳ Αποστολή...'; sendBtn.disabled = true;
+  
+  var myAvatar = userAvatars[currentUid] || localStorage.getItem('user_avatar_' + currentUid) || null;
+  
   try {
     const formData = new FormData();
     formData.append('file', currentAudioBlob, 'recording.webm');
     formData.append('upload_preset', CLOUDINARY_UPLOAD_PRESET);
     const response = await fetch(`https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/auto/upload`, { method: 'POST', body: formData });
     const data = await response.json();
+    
     if (data.secure_url) {
       const audioUrl = data.secure_url; const timestamp = Date.now();
       if (currentPrivateChat) {
         const chatId = [currentUid, currentPrivateChat].sort().join('_');
-        await db.ref('private_messages/' + chatId).push({ senderUid: currentUid, senderName: currentUser, receiverUid: currentPrivateChat, receiverName: currentPrivateChatName, message: '[🎙️ Ηχητικό Μήνυμα]', audioUrl: audioUrl, timestamp: timestamp });
+        await db.ref('private_messages/' + chatId).push({ 
+          senderUid: currentUid, senderName: currentUser, receiverUid: currentPrivateChat, receiverName: currentPrivateChatName, 
+          message: '[🎙️ Ηχητικό Μήνυμα]', audioUrl: audioUrl, timestamp: timestamp, avatar: myAvatar 
+        });
       } else {
-        await db.ref('messages').push({ userId: currentUid, userName: currentUser, text: '[🎙️ Ηχητικό Μήνυμα]', audioUrl: audioUrl, timestamp: timestamp });
+        await db.ref('messages').push({ 
+          userId: currentUid, userName: currentUser, text: '[🎙️ Ηχητικό Μήνυμα]', audioUrl: audioUrl, timestamp: timestamp, avatar: myAvatar 
+        });
       }
       cancelRecording();
     } else { throw new Error('Αποτυχία μεταφόρτωσης στο Cloudinary'); }
@@ -1061,3 +1437,11 @@ document.addEventListener('DOMContentLoaded', function() {
         passIn.addEventListener('blur', function() { setTimeout(function() { passHint.style.display = 'none'; }, 250); });
     }
 });
+
+const playerIframeEl = document.getElementById('playerIframe');
+if (playerIframeEl) {
+  playerIframeEl.addEventListener('wheel', function(e) {
+    const msgContainer = document.getElementById('msgContainer');
+    if (msgContainer) msgContainer.scrollTop += e.deltaY;
+  }, { passive: true });
+}

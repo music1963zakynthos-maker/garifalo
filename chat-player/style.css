@@ -41,7 +41,7 @@ body {
 .unread-badge {
   background: linear-gradient(135deg, #e94560, #c73652); color: #fff;
   font-size: 0.7em; font-weight: 700; padding: 3px 8px; border-radius: 20px;
-  margin-left: 8px; min-width: 20px; text-align: center;
+  min-width: 20px; text-align: center;
   box-shadow: 0 0 12px rgba(233, 69, 96, 0.6); animation: badgePulse 2s infinite;
 }
 @keyframes badgePulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.1); } }
@@ -97,7 +97,7 @@ body {
 }
 @keyframes slideDown { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
 
-.app { display: none; height: 100vh; width: 100%; overflow: hidden; }
+.app { display: none; height: 100vh; width: 100%; overflow: hidden; position: relative; }
 .chat-main { 
   flex: 1; display: flex; flex-direction: column; background: transparent; 
   transition: background 0.4s; min-width: 0; 
@@ -124,8 +124,8 @@ body {
   cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.2s ease;
 }
 .action-btn:hover { background: rgba(233, 69, 96, 0.2); border-color: rgba(233, 69, 96, 0.5); transform: translateY(-2px); }
-.banned-btn-header, .clear-btn-header, .video-perm-btn-header { display: none; }
-.banned-btn-header.show, .clear-btn-header.show, .video-perm-btn-header.show { display: flex; }
+.banned-btn-header, .clear-btn-header, .video-perm-btn-header, .private-perm-btn-header { display: none; }
+.banned-btn-header.show, .clear-btn-header.show, .video-perm-btn-header.show, .private-perm-btn-header.show { display: flex; }
 #radioBtn.playing { animation: radioPulse 1.5s infinite; background: rgba(124, 58, 237, 0.3); border-color: #a855f7; }
 @keyframes radioPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.1); filter: drop-shadow(0 0 8px rgba(124, 58, 237, 0.8)); } }
 
@@ -263,19 +263,19 @@ body {
 .control-group input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%; background: #e94560; cursor: pointer; box-shadow: 0 0 10px rgba(233, 69, 96, 0.5); }
 .control-value { color: #10b981; font-size: 0.85em; margin-top: 6px; font-weight: 600; }
 
-.banned-panel, .video-perm-panel { 
+.banned-panel, .video-perm-panel, .private-perm-panel { 
   position: absolute; bottom: 80px; right: 20px; 
   background: rgba(22, 33, 62, 0.98); backdrop-filter: blur(20px);
   border-radius: 20px; padding: 24px; width: 340px; max-width: calc(100vw - 40px); max-height: 450px; 
   box-shadow: 0 20px 60px rgba(0,0,0,0.7); z-index: 101; display: none; 
   border: 1px solid rgba(220, 38, 38, 0.4); flex-direction: column; 
 }
-.banned-panel.show, .video-perm-panel.show { display: flex; }
-.banned-panel-header, .video-perm-panel-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
-.banned-panel h3, .video-perm-panel h3 { color: #ef4444; font-size: 1.1em; font-weight: 600; display: flex; align-items: center; gap: 8px; margin: 0; }
-.close-banned-btn, .close-video-perm-btn { background: none; border: none; color: #9ca3af; font-size: 1.4em; cursor: pointer; transition: color 0.2s; }
-.close-banned-btn:hover, .close-video-perm-btn:hover { color: #fff; }
-.banned-users-list, .video-perm-users-list { overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 10px; max-height: 340px; }
+.banned-panel.show, .video-perm-panel.show, .private-perm-panel.show { display: flex; }
+.banned-panel-header, .video-perm-panel-header, .private-perm-panel-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+.banned-panel h3, .video-perm-panel h3, .private-perm-panel h3 { color: #ef4444; font-size: 1.1em; font-weight: 600; display: flex; align-items: center; gap: 8px; margin: 0; }
+.close-banned-btn, .close-video-perm-btn, .close-private-perm-btn { background: none; border: none; color: #9ca3af; font-size: 1.4em; cursor: pointer; transition: color 0.2s; }
+.close-banned-btn:hover, .close-video-perm-btn:hover, .close-private-perm-btn:hover { color: #fff; }
+.banned-users-list, .video-perm-users-list, .private-perm-users-list { overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 10px; max-height: 340px; }
 .banned-user-item, .perm-user-item { display: flex; align-items: center; justify-content: space-between; background: rgba(15, 15, 30, 0.6); padding: 12px 16px; border-radius: 12px; border: 1px solid rgba(220, 38, 38, 0.2); }
 .banned-user-info, .perm-user-info { flex: 1; min-width: 0; }
 .banned-user-name, .perm-user-name { font-weight: 600; color: #fff; font-size: 0.95em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -328,7 +328,6 @@ input:checked + .slider:before { transform: translateX(20px); }
 .avatar:hover .avatar-upload-hint { opacity: 1; }
 
 .user-info { flex: 1; min-width: 0; }
-
 .user-name { font-weight: 600; font-size: 0.95em; overflow: visible; text-overflow: clip; white-space: nowrap; display: flex; align-items: center; gap: 6px; color: #f3f4f6; }
 .user-status { font-size: 0.75em; color: #10b981; font-weight: 500; margin-top: 2px; }
 
@@ -357,11 +356,15 @@ input:checked + .slider:before { transform: translateX(20px); }
 .player-panel { 
   position: fixed; top: 0; left: 0; right: 260px; height: 100vh; 
   background: rgba(0, 0, 0, 0.0);
-  z-index: 950; transform: translateY(-100%); transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); 
+  z-index: 950; 
+  transform: translate3d(0, -100%, 0); 
+  transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); 
   display: flex; flex-direction: column; border-bottom: 2px solid #e94560; 
   box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+  will-change: transform;
+  contain: strict;
 }
-.player-panel.show { transform: translateY(0); }
+.player-panel.show { transform: translate3d(0, 0, 0); }
 .player-panel-header { display: flex; align-items: center; justify-content: space-between; padding: 12px 20px; background: linear-gradient(90deg, #7c3aed, #4f46e5); flex-shrink: 0; gap: 10px; flex-wrap: wrap; }
 .player-panel-title { color: #fff; font-weight: 600; font-size: 1em; display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .player-header-buttons { display: flex; gap: 10px; align-items: center; flex-shrink: 0; flex-wrap: wrap; }
@@ -416,118 +419,92 @@ input:checked + .slider:before { transform: translateX(20px); }
 .msg-audio-wrapper { display: flex; align-items: center; gap: 10px; background: rgba(0, 0, 0, 0.3); padding: 10px 14px; border-radius: 14px; margin-top: 6px; border: 1px solid rgba(255,255,255,0.1); }
 .msg-audio-wrapper audio { height: 36px; max-width: 220px; border-radius: 20px; }
 
-/* --- Video Call Styles --- */
+/* --- Video Call UI --- */
 .video-call-btn { 
-  background: rgba(16, 185, 129, 0.2); 
-  border: 1px solid rgba(16, 185, 129, 0.4); 
-  color: #10b981; 
-  padding: 8px 16px; 
-  border-radius: 20px; 
-  cursor: pointer; 
-  font-weight: 600; 
-  font-size: 0.9em;
-  display: flex; 
-  align-items: center; 
-  gap: 6px; 
-  transition: all 0.2s; 
+  background: rgba(16, 185, 129, 0.2); border: 1px solid rgba(16, 185, 129, 0.4); 
+  color: #10b981; padding: 8px 16px; border-radius: 20px; cursor: pointer; 
+  font-weight: 600; font-size: 0.9em; display: flex; align-items: center; gap: 6px; transition: all 0.2s; 
 }
-.video-call-btn:hover { 
-  background: rgba(16, 185, 129, 0.4); 
-  transform: scale(1.05); 
-}
+.video-call-btn:hover { background: rgba(16, 185, 129, 0.4); transform: scale(1.05); }
 
 .video-call-overlay { 
-  position: fixed; 
-  inset: 0; 
-  background: rgba(0, 0, 0, 0.95); 
-  z-index: 10000; 
-  display: none; 
-  align-items: center; 
-  justify-content: center; 
-  backdrop-filter: blur(10px);
+  position: fixed; inset: 0; background: rgba(0, 0, 0, 0.95); z-index: 10000; 
+  display: none; align-items: center; justify-content: center; backdrop-filter: blur(10px);
 }
-.video-call-overlay.show { 
-  display: flex; 
-}
+.video-call-overlay.show { display: flex; }
 
 .video-call-container { 
-  position: relative; 
-  width: 90vw; 
-  max-width: 900px; 
-  aspect-ratio: 16/9; 
-  background: #111; 
-  border-radius: 20px; 
-  overflow: hidden; 
-  box-shadow: 0 25px 80px rgba(0,0,0,0.9); 
-  border: 1px solid rgba(255,255,255,0.1);
+  position: relative; width: 90vw; max-width: 900px; aspect-ratio: 16/9; 
+  background: #111; border-radius: 20px; overflow: hidden; 
+  box-shadow: 0 25px 80px rgba(0,0,0,0.9); border: 1px solid rgba(255,255,255,0.1);
 }
-
-#remoteVideo { 
-  width: 100%; 
-  height: 100%; 
-  object-fit: cover; 
-  background: #1a1a1a;
-}
-
+#remoteVideo { width: 100%; height: 100%; object-fit: cover; background: #1a1a1a; }
 #localVideo { 
-  position: absolute; 
-  bottom: 80px; 
-  right: 20px; 
-  width: 160px; 
-  height: 120px; 
-  object-fit: cover; 
-  border-radius: 12px; 
-  border: 2px solid rgba(255,255,255,0.3); 
-  box-shadow: 0 8px 25px rgba(0,0,0,0.6); 
-  background: #222; 
-  transition: all 0.3s ease;
+  position: absolute; bottom: 80px; right: 20px; width: 160px; height: 120px; 
+  object-fit: cover; border-radius: 12px; border: 2px solid rgba(255,255,255,0.3); 
+  box-shadow: 0 8px 25px rgba(0,0,0,0.6); background: #222; transition: all 0.3s ease;
 }
-#localVideo:hover {
-  transform: scale(1.05);
-  border-color: #10b981;
-}
+#localVideo:hover { transform: scale(1.05); border-color: #10b981; }
 
 .video-call-status {
-  position: absolute;
-  top: 20px;
-  left: 50%;
-  transform: translateX(-50%);
-  background: rgba(0,0,0,0.6);
-  color: #fff;
-  padding: 8px 20px;
-  border-radius: 20px;
-  font-size: 0.9em;
-  font-weight: 600;
-  backdrop-filter: blur(5px);
+  position: absolute; top: 20px; left: 50%; transform: translateX(-50%);
+  background: rgba(0,0,0,0.6); color: #fff; padding: 8px 20px; border-radius: 20px;
+  font-size: 0.9em; font-weight: 600; backdrop-filter: blur(5px);
 }
-
 .video-call-controls { 
-  position: absolute; 
-  bottom: 25px; 
-  left: 50%; 
-  transform: translateX(-50%); 
-  display: flex; 
-  gap: 15px; 
+  position: absolute; bottom: 25px; left: 50%; transform: translateX(-50%); display: flex; gap: 15px; 
+}
+.video-call-btn.hangup { 
+  background: linear-gradient(135deg, #ef4444, #b91c1c); color: white; border: none; 
+  padding: 14px 32px; border-radius: 30px; font-size: 1.1em; font-weight: 700; 
+  cursor: pointer; display: flex; align-items: center; gap: 8px; box-shadow: 0 6px 20px rgba(239, 68, 68, 0.5); 
+}
+.video-call-btn.hangup:hover { background: linear-gradient(135deg, #dc2626, #991b1b); transform: scale(1.05); }
+
+/* --- TV Popup --- */
+.tv-btn { display: flex; }
+.tv-popup {
+  position: absolute; top: 80px; right: 20px; width: 800px; height: 499px; min-width: 250px; min-height: 180px;
+  background: #000; border: 2px solid #e94560; border-radius: 12px; z-index: 2000; display: none; flex-direction: column;
+  overflow: hidden; box-shadow: 0 15px 50px rgba(0,0,0,0.9);
+}
+.tv-popup.show { display: flex; }
+.tv-popup-header {
+  background: linear-gradient(90deg, #e94560, #c73652); padding: 10px 14px; cursor: move; display: flex;
+  justify-content: space-between; align-items: center; color: #fff; font-weight: 600; user-select: none; flex-shrink: 0;
+}
+.tv-popup-close { background: none; border: none; color: #fff; font-size: 1.3em; cursor: pointer; transition: transform 0.2s; }
+.tv-popup-close:hover { transform: scale(1.2); color: #ffcccc; }
+.tv-popup iframe { flex: 1; width: 100%; border: none; background: #000; }
+.tv-popup-resize-handle {
+  position: absolute; bottom: 0; right: 0; width: 30px; height: 30px; cursor: nwse-resize;
+  background: linear-gradient(135deg, transparent 50%, #e94560 50%); z-index: 2001;
 }
 
-.video-call-btn.hangup { 
-  background: linear-gradient(135deg, #ef4444, #b91c1c); 
-  color: white; 
-  border: none; 
-  padding: 14px 32px; 
-  border-radius: 30px; 
-  font-size: 1.1em; 
-  font-weight: 700; 
-  cursor: pointer; 
-  display: flex; 
-  align-items: center; 
-  gap: 8px; 
-  box-shadow: 0 6px 20px rgba(239, 68, 68, 0.5); 
+/* --- Welcome Overlay --- */
+.welcome-overlay {
+  position: fixed; inset: 0; background: rgba(0, 0, 0, 0.40); backdrop-filter: blur(4px);
+  display: none; align-items: center; justify-content: center; z-index: 9999; padding: 15px;
 }
-.video-call-btn.hangup:hover { 
-  background: linear-gradient(135deg, #dc2626, #991b1b); 
-  transform: scale(1.05); 
+.welcome-overlay.show { display: flex; }
+.welcome-popup {
+  background: rgba(22, 33, 62, 0.98); backdrop-filter: blur(20px); padding: clamp(20px, 4vw, 40px);
+  border-radius: 24px; text-align: center; width: 100%; max-width: min(900px, 95vw); max-height: 90vh;
+  overflow-y: auto; border: 4px solid rgba(255, 255, 0, 0.4); box-shadow: 0 25px 60px rgba(255, 255, 0,0.6);
+  position: relative; animation: messageSlideIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
 }
+.welcome-popup h2 { color: #fff; font-size: clamp(1.2rem, 2.5vw, 1.5em); margin-bottom: 15px; font-weight: 700; }
+.welcome-popup p { color: #cbd5e1; font-size: clamp(0.95rem, 2vw, 1.5em); margin-bottom: 25px; line-height: 1.6; }
+.welcome-ok-btn {
+  background: linear-gradient(135deg, #e94560, #c73652); color: #fff; border: none; padding: 14px 30px;
+  border-radius: 14px; font-size: 1em; font-weight: 600; cursor: pointer; transition: all 0.2s; box-shadow: 0 4px 15px rgba(233, 69, 96, 0.3);
+}
+.welcome-ok-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(233, 69, 96, 0.5); }
+
+/* --- Unread Inbox Styles --- */
+.unread-btn { position: relative; }
+.unread-separator { text-align: center; color: #fbbf24; margin: 20px 0; font-weight: bold; background: rgba(0,0,0,0.5); padding: 10px; border-radius: 10px; }
+.unread-msg { border-left: 3px solid #fbbf24 !important; }
 
 ::-webkit-scrollbar { width: 6px; height: 6px; }
 ::-webkit-scrollbar-track { background: rgba(15, 15, 30, 0.3); }
@@ -551,7 +528,7 @@ input:checked + .slider:before { transform: translateX(20px); }
   .player-panel { right: 230px; }
   .msg { max-width: 70%; }
   .input-area { padding: 12px 16px; }
-  .emoji-panel, .bg-controls-panel, .banned-panel, .video-perm-panel { width: 320px; max-width: calc(100vw - 40px); }
+  .emoji-panel, .bg-controls-panel, .banned-panel, .video-perm-panel, .private-perm-panel { width: 320px; max-width: calc(100vw - 40px); }
 }
 @media (max-width: 899px) and (min-width: 769px) {
   .header { padding: 10px 14px; }
@@ -559,7 +536,7 @@ input:checked + .slider:before { transform: translateX(20px); }
   .sidebar { width: 210px; }
   .player-panel { right: 210px; }
   .msg { max-width: 75%; }
-  .emoji-panel, .bg-controls-panel, .banned-panel, .video-perm-panel { width: calc(100vw - 32px); max-width: 360px; left: 16px; right: 16px; }
+  .emoji-panel, .bg-controls-panel, .banned-panel, .video-perm-panel, .private-perm-panel { width: calc(100vw - 32px); max-width: 360px; left: 16px; right: 16px; }
 }
 @media (max-width: 768px) {
   .sidebar { position: fixed; top: 0; right: -300px; height: 100vh; z-index: 600; transition: right 0.3s cubic-bezier(0.4, 0, 0.2, 1); width: 280px; box-shadow: -10px 0 40px rgba(0,0,0,0.5); }
@@ -579,12 +556,13 @@ input:checked + .slider:before { transform: translateX(20px); }
   .input-wrapper { border-radius: 20px; padding: 6px 6px 6px 12px; gap: 6px; }
   .input-field { font-size: 0.95em; padding: 8px 0; }
   .send-btn { width: 42px; height: 42px; }
-  .emoji-panel, .bg-controls-panel, .banned-panel, .video-perm-panel { width: calc(100vw - 32px); left: 16px; right: 16px; bottom: 75px; }
+  .emoji-panel, .bg-controls-panel, .banned-panel, .video-perm-panel, .private-perm-panel { width: calc(100vw - 32px); left: 16px; right: 16px; bottom: 75px; }
   .player-panel { width: 100%; right: 0; height: 100vh; }
   .private-header { padding: 10px 14px; }
   .ban-notification-popup, .ban-type-popup, .clear-confirmation-popup, .audio-preview-popup { padding: 24px; }
   .toast-container { top: 60px; right: 10px; left: 10px; max-width: 100%; }
   .toast { min-width: 0; width: 100%; padding: 14px 16px; }
+  .tv-popup { width: calc(100vw - 40px) !important; height: 250px !important; left: 20px !important; right: 20px !important; }
   .video-call-container { width: 95vw; aspect-ratio: 9/16; max-height: 80vh; }
   #localVideo { width: 100px; height: 130px; bottom: 90px; right: 15px; }
   .video-call-btn.hangup { padding: 12px 24px; font-size: 1em; }
@@ -619,58 +597,23 @@ input:checked + .slider:before { transform: translateX(20px); }
   .msg { max-width: 75%; }
   .input-area { padding: 6px 10px; }
   .emoji-panel { height: 220px; bottom: 55px; }
-  .bg-controls-panel, .banned-panel, .video-perm-panel { bottom: 55px; }
+  .bg-controls-panel, .banned-panel, .video-perm-panel, .private-perm-panel { bottom: 55px; }
   .player-panel { height: 100vh; }
 }
 
 .image-btn.loading { pointer-events: none; }
 .image-btn .spinner { width: 22px; height: 22px; border: 3px solid rgba(16, 185, 129, 0.3); border-top-color: #10b981; border-radius: 50%; animation: spin 0.8s linear infinite; }
 .mic-btn {
-  background: none;
-  border: none;
-  color: #ffff00;
-  cursor: pointer;
-  padding: 8px;
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  transition: all 0.2s;
+  background: none; border: none; color: #ffff00; cursor: pointer; padding: 8px; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center; border-radius: 50%; transition: all 0.2s;
 }
+.mic-btn svg { width: 24px; height: 24px; }
+.mic-btn:hover { color: #fff; background: rgba(102, 255, 51,0.7); transform: scale(1.1); }
+.mic-btn.recording { color: #ef4444; animation: micPulse 1s infinite; background: rgba(239, 68, 68, 0.15); }
 
-.mic-btn svg {
-  width: 24px;
-  height: 24px;
-}
+@keyframes micPulse { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.1); opacity: 0.8; } }
 
-.mic-btn:hover {
-  color: #fff;
-  background: rgba(102, 255, 51,0.7);
-  transform: scale(1.1);
-}
-
-.mic-btn.recording {
-  color: #ef4444;
-  animation: micPulse 1s infinite;
-  background: rgba(239, 68, 68, 0.15);
-}
-
-@keyframes micPulse {
-  0%, 100% { transform: scale(1); opacity: 1; }
-  50% { transform: scale(1.1); opacity: 0.8; }
-}
-
-.glow-btn {
-  font-size: 18px;
-  padding: 5px 5px;
-  border: none;
-  border-radius: 20%;
-  cursor: pointer;
-  color: white;
-  animation: glowing 3s infinite;
-}
-
+.glow-btn { font-size: 18px; padding: 5px 5px; border: none; border-radius: 20%; cursor: pointer; color: white; animation: glowing 3s infinite; }
 @keyframes glowing {
   0% { background-color: #ff0055; box-shadow: 0 0 5px #ff0055; }
   50% { background-color: #00e5ff; box-shadow: 0 0 20px #00e5ff; }
