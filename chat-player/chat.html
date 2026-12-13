@@ -122,11 +122,17 @@
       </div>
       <div class="header-actions">
         <button class="glow-btn" id="radioBtn" onclick="togglePlayer()" title="Ραδιόφωνο">▶️</button>
+        <button class="action-btn tv-btn" id="tvBtn" onclick="toggleTV()" title="Τηλεόραση">📺</button>
         <button class="action-btn" id="soundBtn" onclick="toggleSound()" title="Ένταση Ήχου">🔊</button>
         <button class="action-btn banned-btn-header" id="bannedBtn" onclick="toggleBannedPanel()" title="Λίστα Banned">⛔</button>
         <button class="action-btn video-perm-btn-header" id="videoPermBtn" onclick="toggleVideoPermPanel()" title="Δικαιώματα Βίντεο">📹🔒</button>
+        <button class="action-btn private-perm-btn-header" id="privatePermBtn" onclick="togglePrivatePermPanel()" title="Δικαιώματα Ιδιωτικών">🔒💬</button>
         <button class="action-btn" onclick="toggleBgControls()" title="Background">🎨</button>
         <button class="action-btn clear-btn-header" id="clearBtn" onclick="showClearConfirmation()" title="Διαγραφή (Admin)">🗑️</button>
+        <button class="action-btn unread-btn" onclick="loadUnreadInbox()" title="Αδιάβαστα Μηνύματα" style="position: relative;">
+          📥
+          <span id="unreadBadge" class="unread-badge" style="display: none; position: absolute; top: -6px; right: -6px; margin: 0; padding: 2px 6px; font-size: 0.7em;">0</span>
+        </button>
         <div class="online-badge"><span class="online-dot"></span> <span id="onlineNum">0</span></div>
       </div>
     </div>
@@ -156,6 +162,14 @@
           <button class="close-video-perm-btn" onclick="toggleVideoPermPanel()">✕</button>
         </div>
         <div class="video-perm-users-list" id="videoPermUsersList"><div class="no-perm-users">Φόρτωση...</div></div>
+      </div>
+
+      <div class="private-perm-panel" id="privatePermPanel">
+        <div class="private-perm-panel-header">
+          <h3>🔒 Δικαιώματα Ιδιωτικών Μηνυμάτων</h3>
+          <button class="close-private-perm-btn" onclick="togglePrivatePermPanel()">✕</button>
+        </div>
+        <div class="private-perm-users-list" id="privatePermUsersList"><div class="no-perm-users">Φόρτωση...</div></div>
       </div>
       
       <div class="emoji-panel" id="emojiPanel">
@@ -219,6 +233,15 @@
       <button class="logout-btn" onclick="logoutChat()">🚪 Αποσύνδεση</button>
     </div>
   </div>
+
+  <div class="tv-popup" id="tvPopup">
+    <div class="tv-popup-header" id="tvPopupHeader">
+      <span>📺 live TV</span>
+      <button class="tv-popup-close" onclick="closeTV()">✕</button>
+    </div>
+    <div class="tv-popup-resize-handle" id="tvResizeHandle"></div>
+    <iframe id="tvIframe" src="" frameborder="0" allow="autoplay; fullscreen"></iframe>
+  </div>
 </div>
 
 <input type="file" id="avatarInput" accept="image/*" style="display:none" onchange="handleAvatarUpload(event)">
@@ -235,7 +258,6 @@
   </div>
 </div>
 
-<!-- Video Call Overlay -->
 <div class="video-call-overlay" id="videoCallOverlay">
   <div class="video-call-container">
     <video id="remoteVideo" autoplay playsinline></video>
@@ -244,6 +266,17 @@
     <div class="video-call-controls">
       <button class="video-call-btn hangup" onclick="endVideoCall()">📞 Τερματισμός</button>
     </div>
+  </div>
+</div>
+
+<div class="welcome-overlay" id="welcomeOverlay">
+  <div class="welcome-popup">
+    <h2>👋 Καλώς ήρθατε !</h2>
+    <p><strong>Η εγγραφή σας στο Ράδιο Γαρύφαλλο έγινε επιτυχώς!</strong> <br> 
+    Για να ολοκληρώσετε και το τελευταίο βήμα, <br> βάλτε όνομα (nickname) και κωδικό (password) που επιθυμείτε.<br> <strong>πατήστε εγγραφή λογαριασμού,</strong> <br>
+    Έτσι, το όνομά σας μένει μοναδικό και προστατευμένο,<br> ώστε να μπορείτε να συνομιλείτε στο chat,<br><strong> να βλέπετε το live streaming και να απολαμβάνετε τη ζωντανή μουσική<br> κάθε φορά μαζί μας!</strong> <br>
+    🎵 Καλή διασκέδαση! ✨</p>
+    <button class="welcome-ok-btn" onclick="closeWelcomePopup()">Κατάλαβα, Συνέχεια</button>
   </div>
 </div>
 
